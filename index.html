@@ -34,9 +34,12 @@ header h1{grid-column:2;text-align:center;margin:0;font-size:20px;letter-spacing
 .m:not(.me)::before,#seen{content:'';width:28px;height:28px;border-radius:50%;background:#8aa4cc var(--other,none) center/cover}
 .m:not(.me)::before{position:absolute;left:-36px;bottom:0}
 #seen{align-self:flex-end;flex:none;width:18px;height:18px}
-#emos,#picker{display:flex;justify-content:space-between}
-#emos button,#picker button{flex:1;background:none;padding:6px 0;font-size:22px;text-align:center}
-#picker{margin:0 12px}
+#emos{display:flex;justify-content:space-between}
+#emos button{flex:1;background:none;padding:6px 0;font-size:22px;text-align:center}
+#all{display:grid;grid-template-columns:repeat(6,1fr);max-height:180px;overflow-y:auto;flex:none}
+#all button{background:none;padding:4px 0;font-size:22px}
+#all button.on{background:var(--soft)}
+#menu{max-height:75dvh;overflow-y:auto}
 .rx{display:block;width:fit-content;margin-top:4px;padding:1px 8px;border-radius:12px;background:var(--soft);font-size:15px}
 .q{display:block;font-size:13px;opacity:.75;border-left:3px solid currentColor;padding-left:8px;margin-bottom:4px;max-height:38px;overflow:hidden}
 #act{position:absolute;z-index:4;flex-direction:column;width:236px;padding:6px;border-radius:16px;background:var(--card);box-shadow:0 10px 36px #0005;display:flex}
@@ -67,6 +70,7 @@ header h1{grid-column:2;text-align:center;margin:0;font-size:20px;letter-spacing
 <div id="menu" hidden>
 <button type="button" id="mypic" aria-label="Change my picture">+</button><input id="file2" type="file" accept="image/*" hidden>
 <input id="name" maxlength="20" placeholder="Your name" aria-label="Your name">
+<small>Quick emoji (one tap sends it)</small><div id="all"></div>
 <button type="button" id="out">Sign out</button>
 </div>
 <div id="list"></div>
@@ -74,8 +78,7 @@ header h1{grid-column:2;text-align:center;margin:0;font-size:20px;letter-spacing
 <div id="ask" hidden><p>Turn on notifications to know when a message arrives.</p><div><button type="button" id="later">Not now</button><button type="button" id="bell" class="primary">Turn on</button></div></div>
 <div id="act" hidden><div id="emos"></div><button type="button" id="doReply">Reply</button><button type="button" id="doUnsend">Unsend</button></div>
 <div id="replying" hidden><span id="quote"></span><button type="button" id="noReply" class="round" aria-label="Cancel reply">✕</button></div>
-<div id="picker" hidden></div>
-<form id="send"><button type="button" id="pic" class="round" aria-label="Send photo">📷</button><input id="file" type="file" accept="image/*" hidden><input id="text" maxlength="1000" placeholder="Message" autocomplete="off"><button type="button" id="emo" class="round" aria-label="Emoji">😊</button><button class="round primary" aria-label="Send">➤</button></form>
+<form id="send"><button type="button" id="pic" class="round" aria-label="Send photo">📷</button><input id="file" type="file" accept="image/*" hidden><input id="text" maxlength="1000" placeholder="Message" autocomplete="off"><button type="button" id="emo" class="round" aria-label="Send quick emoji">👍</button><button class="round primary" aria-label="Send">➤</button></form>
 </main>
 <p id="note" role="status"></p>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -158,12 +161,22 @@ async function react(emoji){
 for(const e of ['❤️','😂','😮','😢','😡','👍']){
   const b=document.createElement('button');b.type='button';b.textContent=e;b.onclick=()=>react(e);$('emos').append(b);
 }
-for(const e of ['😊','😂','😍','🥰','😘','😭','❤️','👍']){
-  const b=document.createElement('button');b.type='button';b.textContent=e;
-  b.onclick=()=>{const t=$('text');if(t.value.length+e.length<=1000)t.setRangeText(e,t.selectionStart,t.selectionEnd,'end')};
-  $('picker').append(b);
+let quick=localStorage.getItem('quick')||'👍';
+$('emo').textContent=quick;
+const list=['❤️','☝️','✌️','✍️'];
+for(let c=0x261D;c<=0x1FAF8;c++){const e=String.fromCodePoint(c);if(/\p{Emoji_Presentation}/u.test(e)&&!(c>=0x1F1E6&&c<=0x1F1FF)&&!(c>=0x1F3FB&&c<=0x1F3FF))list.push(e)}
+for(const e of list){
+  const b=document.createElement('button');b.type='button';b.textContent=e;if(e===quick)b.className='on';
+  b.onclick=()=>{quick=e;localStorage.setItem('quick',e);$('emo').textContent=e;$('all').querySelector('.on')?.classList.remove('on');b.className='on'};
+  $('all').append(b);
 }
-$('emo').onclick=()=>$('picker').hidden=!$('picker').hidden;
+$('emo').onclick=async()=>{
+  $('emo').disabled=true;
+  const {data,error}=await sb.from('messages').insert({body:quick,reply_to:replyTo?.id||null,name:$('name').value.trim()||null}).select().single();
+  $('emo').disabled=false;
+  if(error)return note(error.message);
+  note(); setReply(null); add(data); info(); paint();
+};
 function gestures(el,m){
   let x=0,y=0,dx=0,hold=null,down=false;
   const end=()=>{clearTimeout(hold);down=false;dx=0;el.style.transform=''};
