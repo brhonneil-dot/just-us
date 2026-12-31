@@ -53,7 +53,7 @@ let uid=null, channel=null;
 const seen=new Set();
 let otherRead=0, lastMine=0, typing=false, timer, sentTyping=0;
 $('name').value=localStorage.getItem('name')||'';
-$('name').onchange=()=>localStorage.setItem('name',$('name').value.trim());
+$('name').oninput=()=>localStorage.setItem('name',$('name').value.trim());
 function info(){$('info').textContent=typing?'Typing…':(lastMine&&otherRead>=lastMine?'Seen':'')}
 async function markRead(){
   const ids=[...seen]; if(!uid||document.hidden||!ids.length)return;
