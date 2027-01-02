@@ -187,7 +187,16 @@ $('emo').onclick=async()=>{
 let pc=null, mic=null, callId=null, offer=null, ringTimer=null, calls=null;
 const say=t=>$('callState').textContent=t;
 function screen(text,incoming){$('call').hidden=false;say(text);$('answer').hidden=!incoming;$('mute').hidden=incoming;$('hang').textContent=incoming?'Decline':'End';$('mute').textContent='Mute'}
-function closeCall(){
+let sent=false, answered=false, startedAt=0, tick=null;
+const clock=()=>{const n=Math.floor((Date.now()-startedAt)/1000);return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};
+async function logCall(body){
+  const {data,error}=await sb.from('messages').insert({body,name:$('name').value.trim()||null}).select().single();
+  if(error)return note(error.message);
+  add(data); info();
+}
+function closeCall(declined){
+  if(sent&&uid)logCall(startedAt?'📞 Call ended · '+clock():answered?'📞 Call could not connect':declined===true?'📞 Call declined':'📞 Missed call');
+  sent=answered=false; startedAt=0; clearInterval(tick);
   clearTimeout(ringTimer); pc?.close(); mic?.getTracks().forEach(t=>t.stop());
   pc=mic=callId=offer=null; $('remote').srcObject=null; $('call').hidden=true;
 }
@@ -204,7 +213,9 @@ async function setup(id){
   mic.getTracks().forEach(t=>pc.addTrack(t,mic));
   pc.ontrack=e=>{$('remote').srcObject=e.streams[0];$('remote').play().catch(()=>{})};
   pc.onconnectionstatechange=()=>{
-    if(pc?.connectionState==='connected'){clearTimeout(ringTimer);say('Connected')}
+    if(pc?.connectionState==='connected'&&!startedAt){
+      clearTimeout(ringTimer); startedAt=Date.now(); say('0:00'); tick=setInterval(()=>say(clock()),1000);
+    }
     if(pc?.connectionState==='failed'){endCall();note('Call could not connect. A relay may be needed.')}
   };
   return true;
@@ -222,6 +233,8 @@ $('callBtn').onclick=async()=>{
     await pc.setLocalDescription(await pc.createOffer()); await gathered(pc);
     if(callId!==id)return;
     await signal('offer',id,pc.localDescription.toJSON());
+    if(callId!==id){signal('end',id).catch(()=>{});return}
+    sent=true;
     ringTimer=setTimeout(()=>{endCall();note('No answer.')},45000);
   }catch(e){closeCall();note('Call failed: '+e.message)}
 };
@@ -235,7 +248,7 @@ $('answer').onclick=async()=>{
     await signal('answer',id,pc.localDescription.toJSON());
   }catch(e){endCall();note('Call failed: '+e.message)}
 };
-$('hang').onclick=endCall;
+$('hang').onclick=()=>endCall();
 $('mute').onclick=()=>{const t=mic?.getAudioTracks()[0];if(!t)return;t.enabled=!t.enabled;$('mute').textContent=t.enabled?'Mute':'Unmute'};
 function ring(row){
   if(callId){if(callId!==row.call_id)signal('end',row.call_id).catch(()=>{});return}
@@ -246,8 +259,8 @@ function onSignal(row){
   if(row.sender===uid)return;
   if(row.kind==='offer')ring(row);
   else if(row.call_id!==callId)return;
-  else if(row.kind==='end')closeCall();
-  else if(row.kind==='answer'&&pc){say('Connecting…');pc.setRemoteDescription(row.data).catch(e=>note(e.message))}
+  else if(row.kind==='end')closeCall(true);
+  else if(row.kind==='answer'&&pc){answered=true;clearTimeout(ringTimer);ringTimer=setTimeout(()=>{if(!startedAt){endCall();note('Call could not connect.')}},20000);say('Connecting…');pc.setRemoteDescription(row.data).catch(e=>note(e.message))}
 }
 async function checkCalls(){
   await sb.from('signals').delete().lt('created_at',new Date(Date.now()-36e5).toISOString());
