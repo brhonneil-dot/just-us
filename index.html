@@ -61,6 +61,30 @@ header h1{grid-column:2;text-align:center;margin:0;font-size:20px;letter-spacing
 #send{display:flex;gap:8px;padding:8px 12px;align-items:center}
 #text{flex:1}
 #note{text-align:center;font-size:13px;margin:4px;color:var(--mute)}
+
+body{background:radial-gradient(120% 60% at 50% 0,#2f8cff1f,transparent),var(--bg)}
+header{margin:8px 10px 0;border-radius:24px;background:color-mix(in srgb,var(--card) 80%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+header h1{background:var(--me);-webkit-background-clip:text;background-clip:text;color:transparent}
+#list{scroll-behavior:smooth}
+#send{margin:6px 10px 8px;padding:6px;border-radius:32px;background:var(--card);box-shadow:0 6px 24px #0000001f}
+#send .round{width:40px;height:40px}
+button{transition:transform .12s,filter .12s}
+button:active{transform:scale(.9);filter:brightness(1.15)}
+input:focus{outline:2px solid #2f8cff88}
+@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.92)}}
+@keyframes bounce{0%{transform:scale(0)}60%{transform:scale(1.35)}}
+@keyframes drop{from{opacity:0;transform:translateY(-8px) scale(.95)}}
+@keyframes blink{50%{opacity:.3}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #2f8cff77}100%{box-shadow:0 0 0 30px #2f8cff00}}
+.m{animation:pop .28s cubic-bezier(.2,.9,.3,1.3);transform-origin:bottom left}
+.m.me{transform-origin:bottom right}
+.rx{animation:bounce .4s ease-out}
+#seen{animation:bounce .35s}
+#menu,#act,#ask,#replying{animation:drop .2s ease-out}
+#info:not(:empty){animation:blink 1s infinite}
+#call{animation:drop .25s}
+#callState{width:150px;height:150px;border-radius:50%;display:grid;place-items:center;text-align:center;background:var(--card);animation:pulse 1.6s infinite}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
